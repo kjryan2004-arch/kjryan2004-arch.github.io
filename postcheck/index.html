@@ -252,6 +252,17 @@ footer .tag { font: 900 22px/1.2 var(--display); color: #fff; }
 footer small { font-size: 14px; line-height: 1.6; }
 footer a { color: #fff; }
 footer ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; }
+/* Smooth motion. Everything here is off for visitors who ask for reduced motion.
+   Sections only start hidden once the script has added .motion to <html>, so the page still reads without it. */
+@media (prefers-reduced-motion: no-preference) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size .35s cubic-bezier(.2, .7, .3, 1), content-visibility .35s allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+  header.top { transition: box-shadow .25s ease-out; }
+  header.top.scrolled { box-shadow: 0 8px 20px -14px rgba(15, 37, 71, .45); }
+  html.motion .rv { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.2, .7, .3, 1), transform .7s cubic-bezier(.2, .7, .3, 1); transition-delay: var(--rv-d, 0s); }
+  html.motion .rv.in { opacity: 1; transform: none; }
+}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -568,4 +579,31 @@ footer ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; }
     document.getElementById('thanks').hidden = false;
     document.querySelector('#thanks h3').focus();
   });
+</script>
+<script>
+  // Smooth motion: sections ease in as they scroll into view, and the header gets a shadow once you scroll.
+  (() => {
+    const root = document.documentElement;
+    const top = document.querySelector('header.top');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        top.classList.toggle('scrolled', scrollY > 8);
+      });
+    };
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    if (reduce || !('IntersectionObserver' in window)) return;
+    const groups = ['.ledger-head', '.ledger .colhead', '.ledger .row', '.ledger-foot', '.why blockquote', '.why cite', '.why .figures > div',
+      '.watch .copy > *', '.watch .wrap > :not(.copy)', '.pledge .intro', '.vows li', '.wont h2', '.wont li', '.faq h2', '.faq details',
+      '.pilot .copy > *', '.pilot .wrap > :not(.copy)'];
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.1 });
+    for (const sel of groups) document.querySelectorAll(sel).forEach((el, i) => {
+      el.classList.add('rv'); el.style.setProperty('--rv-d', `${Math.min(i, 5) * 70}ms`); io.observe(el);
+    });
+    root.classList.add('motion');
+  })();
 </script>
